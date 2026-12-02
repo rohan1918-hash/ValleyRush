@@ -15,6 +15,7 @@ export async function seedDatabaseIfEmpty(db: DbAdapter): Promise<void> {
   );
   const adminEmail = process.env.ADMIN_SEED_EMAIL?.trim().toLowerCase();
   const adminPassword = process.env.ADMIN_SEED_PASSWORD;
+  const adminEmailValid = Boolean(adminEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail));
   const adminPasswordIsStrong = Boolean(
     adminPassword &&
       adminPassword.length >= 20 &&
@@ -28,14 +29,12 @@ export async function seedDatabaseIfEmpty(db: DbAdapter): Promise<void> {
     process.env.NODE_ENV === "development"
       ? Boolean(adminPassword && adminPassword.length >= 8)
       : adminPasswordIsStrong;
-  if (
-    !existingAdmin &&
-    (!adminEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail) || !adminPasswordIsValid)
-  ) {
-    throw new Error(
+
+  if (!existingAdmin && (!adminEmailValid || !adminPasswordIsValid)) {
+    console.warn(
       process.env.NODE_ENV === "development"
-        ? "Set ADMIN_SEED_EMAIL and an ADMIN_SEED_PASSWORD of at least 8 characters before initializing an empty local database."
-        : "Set ADMIN_SEED_EMAIL and a unique ADMIN_SEED_PASSWORD of at least 20 characters with uppercase, lowercase, number, and symbol before initializing an empty database."
+        ? "[seed] Skipping admin user creation: set ADMIN_SEED_EMAIL and ADMIN_SEED_PASSWORD (8+ chars) to bootstrap an admin account."
+        : "[seed] Skipping admin user creation: set ADMIN_SEED_EMAIL and a strong ADMIN_SEED_PASSWORD (20+ chars with uppercase, lowercase, number, and symbol) to bootstrap an admin account."
     );
   }
 
@@ -50,7 +49,8 @@ export async function seedDatabaseIfEmpty(db: DbAdapter): Promise<void> {
         id, hero_title, hero_subtitle, brand_intro_title, brand_intro_body,
         ordering_announcement, apk_url, apk_version, apk_notes,
         support_phone, support_email, support_hours, banner_text, banner_enabled, updated_at
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+      ON CONFLICT (id) DO NOTHING`,
       [
         "default",
         "Discover Valley Rush.",
@@ -71,10 +71,8 @@ export async function seedDatabaseIfEmpty(db: DbAdapter): Promise<void> {
     );
   }
 
-  // 2. Seed initial Admin account if no admin user exists
-  if (!existingAdmin) {
-    // The credentials were validated above before any first-run seed writes.
-    if (!adminEmail || !adminPassword) throw new Error("Admin bootstrap credentials are missing.");
+  // 2. Seed initial Admin account if no admin user exists and valid credentials are configured
+  if (!existingAdmin && adminEmailValid && adminPasswordIsValid && adminEmail && adminPassword) {
     const adminHash = await hashPassword(adminPassword);
     const defaultPrefs = JSON.stringify({
       language: "en",
@@ -88,7 +86,8 @@ export async function seedDatabaseIfEmpty(db: DbAdapter): Promise<void> {
 
     await db.execute(
       `INSERT INTO users (id, full_name, email, phone, password_hash, role, status, email_verified, preferences_json, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       ON CONFLICT (email) DO NOTHING`,
       [
         crypto.randomUUID(),
         "Valley Rush Administrator",
@@ -177,7 +176,8 @@ export async function seedDatabaseIfEmpty(db: DbAdapter): Promise<void> {
     for (const c of categories) {
       await db.execute(
         `INSERT INTO categories (id, name, slug, description, image_url, sort_order, created_at, updated_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+         ON CONFLICT (id) DO NOTHING`,
         [c.id, c.name, c.slug, c.description, c.imageUrl, c.sortOrder, now, now]
       );
     }

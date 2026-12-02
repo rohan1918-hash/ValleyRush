@@ -33,15 +33,19 @@ export async function createUserSession(userId: string, rememberMe = false): Pro
 }
 
 export async function getCurrentUser(): Promise<PublicUser | null> {
-  const cookieStore = await cookies();
-  const signedCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (!signedCookie) return null;
+  try {
+    const cookieStore = await cookies();
+    const signedCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    if (!signedCookie) return null;
 
-  const rawToken = verifySignedToken(signedCookie);
-  if (!rawToken) return null;
+    const rawToken = verifySignedToken(signedCookie);
+    if (!rawToken) return null;
 
-  const tokenHash = sha256Hex(rawToken);
-  return findUserBySessionTokenHash(tokenHash);
+    const tokenHash = sha256Hex(rawToken);
+    return await findUserBySessionTokenHash(tokenHash);
+  } catch {
+    return null;
+  }
 }
 
 export async function destroyCurrentSession(): Promise<void> {

@@ -1,5 +1,6 @@
 import "server-only";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { Pool } from "pg";
@@ -37,14 +38,44 @@ function translatePgToSqlite(sql: string, params: SqlParam[] = []): {
   return { sqliteSql, sqliteParams };
 }
 
+function resolveWritableSqlitePath(): string {
+  const explicitPath = process.env.SQLITE_PATH?.trim();
+  if (explicitPath) return explicitPath;
+
+  const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  if (isServerless) {
+    return path.join(os.tmpdir(), "valley-rush-data", "valley-rush.db");
+  }
+
+  return path.join(process.cwd(), "data", "valley-rush.db");
+}
+
 class SqliteAdapter implements DbAdapter {
   kind = "sqlite" as const;
   private db: DatabaseSync;
 
   constructor(filePath: string) {
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    this.db = new DatabaseSync(filePath);
-    this.db.exec("PRAGMA journal_mode = WAL;");
+    let resolvedPath = filePath;
+    if (resolvedPath !== ":memory:") {
+      try {
+        fs.mkdirSync(path.dirname(resolvedPath), { recursive: true });
+      } catch (err) {
+        const tmpPath = path.join(os.tmpdir(), "valley-rush-data", "valley-rush.db");
+        console.warn(
+          `[db] Cannot create SQLite directory at ${path.dirname(resolvedPath)} (${err instanceof Error ? err.message : String(err)}); falling back to ${tmpPath}`
+        );
+        try {
+          fs.mkdirSync(path.dirname(tmpPath), { recursive: true });
+          resolvedPath = tmpPath;
+        } catch {
+          resolvedPath = ":memory:";
+        }
+      }
+    }
+    this.db = new DatabaseSync(resolvedPath);
+    if (resolvedPath !== ":memory:") {
+      this.db.exec("PRAGMA journal_mode = WAL;");
+    }
     this.db.exec("PRAGMA foreign_keys = ON;");
   }
 
@@ -78,9 +109,14 @@ class PostgresAdapter implements DbAdapter {
   private pool: Pool;
 
   constructor(connectionString: string) {
+    const isLocal =
+      connectionString.includes("localhost") ||
+      connectionString.includes("127.0.0.1") ||
+      connectionString.includes("sslmode=disable");
+    const allowUnverified = connectionString.includes("sslmode=no-verify");
     this.pool = new Pool({
       connectionString,
-      ssl: connectionString.includes("localhost") ? undefined : { rejectUnauthorized: true },
+      ssl: isLocal ? undefined : { rejectUnauthorized: !allowUnverified },
       max: 10,
     });
   }
@@ -265,7 +301,7 @@ function getOrCreateAdapter(): DbAdapter {
     if (dbUrl) {
       globalThis.__vrDbAdapter = new PostgresAdapter(dbUrl);
     } else {
-      const sqlitePath = process.env.SQLITE_PATH?.trim() || path.join(process.cwd(), "data", "valley-rush.db");
+      const sqlitePath = resolveWritableSqlitePath();
       globalThis.__vrDbAdapter = new SqliteAdapter(sqlitePath);
     }
   }

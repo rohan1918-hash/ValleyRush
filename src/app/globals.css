@@ -1,0 +1,51 @@
+@import "tailwindcss";
+@source "../";
+
+:root {
+  --vr-bg: #ffffff;
+  --vr-bg-secondary: #f5f5f7;
+  --vr-text: #1d1d1f;
+  --vr-text-secondary: #6e6e73;
+  --vr-accent: #0071e3;
+  --vr-deep-blue: #142b55;
+  --vr-purple: #635bff;
+  --vr-border: #d2d2d7;
+}
+
+@theme inline {
+  --color-background: var(--vr-bg);
+  --color-foreground: var(--vr-text);
+  --color-secondary-bg: var(--vr-bg-secondary);
+  --color-secondary-text: var(--vr-text-secondary);
+  --color-accent: var(--vr-accent);
+  --color-deep-blue: var(--vr-deep-blue);
+  --color-purple-accent: var(--vr-purple);
+  --color-border-subtle: var(--vr-border);
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #ffffff;
+  color: #1d1d1f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  background-color: #ffffff;
+  color: #1d1d1f;
+  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+::selection {
+  background-color: #0071e3;
+  color: #ffffff;
+}

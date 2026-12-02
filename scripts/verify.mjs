@@ -63,6 +63,7 @@ async function run() {
     "/policies/privacy-policy",
     "/policies/refund-policy",
     "/policies/shipping-policy",
+    "/policies/seller-terms",
     "/policies/delivery-partner-terms",
     "/policies/grievance-redressal",
     "/policies/account-deletion",

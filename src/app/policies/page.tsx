@@ -30,6 +30,11 @@ const POLICY_LINKS = [
     summary: "Bandipora 20 km service zone, 15 km shop delivery range, fees, and failed delivery terms.",
   },
   {
+    href: "/policies/seller-terms",
+    title: "Seller Agreement",
+    summary: "Terms for shops selling on Valley Rush: verification, listings, orders, fees and payouts.",
+  },
+  {
     href: "/policies/delivery-partner-terms",
     title: "Delivery Partner Terms",
     summary: "Verification, COD handling, payouts, location sharing, and safety standards for riders.",

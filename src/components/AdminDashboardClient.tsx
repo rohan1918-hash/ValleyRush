@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   FolderKanban,
   Globe,
+  LockKeyhole,
   MessageSquare,
   Package,
   Plus,
@@ -29,7 +30,7 @@ import type {
 import { formatPrice } from "./Formatters";
 import { SmartImage } from "./SmartImage";
 
-type AdminTab = "overview" | "products" | "categories" | "website" | "users" | "messages" | "logs";
+type AdminTab = "overview" | "products" | "categories" | "website" | "users" | "messages" | "logs" | "security";
 
 interface AdminDashboardClientProps {
   currentAdminId: string;
@@ -59,6 +60,10 @@ export function AdminDashboardClient({
   const [logs, setLogs] = useState<AuditLog[]>(initialLogs);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordSaving, setPasswordSaving] = useState(false);
 
   const reloadOverview = async () => {
     invalidateClientCache("/api/admin/overview");
@@ -348,6 +353,33 @@ export function AdminDashboardClient({
     }
   };
 
+  const handleChangePassword = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setPasswordSaving(true);
+    setNotice(null);
+    setError(null);
+    try {
+      const res = await fetch("/api/account/password", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        showError(data.error ?? "Unable to change password.");
+        return;
+      }
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      showNotice("Password changed. Other signed-in sessions have been signed out.");
+    } catch {
+      showError("Network error while changing password.");
+    } finally {
+      setPasswordSaving(false);
+    }
+  };
+
   /* -------------------- User & Message Updates -------------------- */
   const handleToggleUserStatus = async (u: PublicUser) => {
     const nextStatus = u.status === "active" ? "suspended" : "active";
@@ -433,6 +465,7 @@ export function AdminDashboardClient({
       { id: "products", label: `Products (${products.length})`, icon: Package },
       { id: "categories", label: `Categories (${categories.length})`, icon: FolderKanban },
       { id: "website", label: "Website & APK", icon: Globe },
+      { id: "security", label: "Security", icon: LockKeyhole },
       { id: "users", label: `Users (${users.length})`, icon: Users },
       { id: "messages", label: `Support (${openMessagesCount})`, icon: MessageSquare },
       { id: "logs", label: "Audit Logs", icon: ScrollText },
@@ -476,6 +509,75 @@ export function AdminDashboardClient({
         <div className="mt-5 rounded-xl border border-[#D2D2D7] bg-[#F5F5F7] px-4 py-3 text-xs font-medium text-[#1D1D1F]">
           {error}
         </div>
+      )}
+
+      {/* ADMIN SECURITY */}
+      {tab === "security" && (
+        <form onSubmit={handleChangePassword} className="mt-8 max-w-2xl space-y-6">
+          <div>
+            <h2 className="text-lg font-semibold text-[#1D1D1F]">Change admin password</h2>
+            <p className="mt-1 text-sm text-[#6E6E73]">
+              Confirm your current password and choose a new one. Your other signed-in sessions will be ended.
+            </p>
+          </div>
+          <div className="space-y-4 rounded-xl border border-[#D2D2D7] p-6">
+            <div>
+              <label htmlFor="admin-current-password" className="block text-xs font-medium text-[#1D1D1F]">
+                Current password
+              </label>
+              <input
+                id="admin-current-password"
+                type="password"
+                autoComplete="current-password"
+                required
+                maxLength={128}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#D2D2D7] px-3.5 py-2 text-sm focus:border-[#0071E3] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="admin-new-password" className="block text-xs font-medium text-[#1D1D1F]">
+                New password
+              </label>
+              <input
+                id="admin-new-password"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                maxLength={128}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#D2D2D7] px-3.5 py-2 text-sm focus:border-[#0071E3] focus:outline-none"
+              />
+              <p className="mt-1 text-xs text-[#6E6E73]">Use at least 8 characters, including a letter and a number.</p>
+            </div>
+            <div>
+              <label htmlFor="admin-confirm-password" className="block text-xs font-medium text-[#1D1D1F]">
+                Confirm new password
+              </label>
+              <input
+                id="admin-confirm-password"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                maxLength={128}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#D2D2D7] px-3.5 py-2 text-sm focus:border-[#0071E3] focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={passwordSaving || !currentPassword || !newPassword || !confirmPassword}
+              className="rounded-full bg-[#0071E3] px-6 py-2.5 text-sm font-medium text-white hover:bg-[#0062C4] disabled:opacity-50"
+            >
+              {passwordSaving ? "Changing password..." : "Change password"}
+            </button>
+          </div>
+        </form>
       )}
 
       {/* OVERVIEW */}
